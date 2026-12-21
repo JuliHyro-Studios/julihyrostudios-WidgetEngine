@@ -1,0 +1,92 @@
+name: Publish GitHub Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve tag and channel
+        id: meta
+        shell: bash
+        run: |
+          read_prop() {
+            local key="$1"
+            awk -F= -v k="$key" '
+              $0 ~ "^[[:space:]]*#" { next }
+              $1 ~ "^[[:space:]]*" k "[[:space:]]*$" {
+                sub(/^[^=]*=/, "", $0)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", $0)
+                print $0
+                exit
+              }
+            ' gradle.properties
+          }
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MOD_VER="$(read_prop "widget_engine_version")"
+            MC_VER="$(read_prop "minecraft_version")"
+            NEO_FLAG="$(read_prop "includeNeoForge")"
+
+            MOD_VER="${MOD_VER#v}"
+            MOD_VER="${MOD_VER%%+*}"
+            MOD_VER="${MOD_VER:-0.1.0}"
+            MC_VER="${MC_VER:-1.21.1}"
+
+            if [ "$NEO_FLAG" = "false" ]; then
+              LOADER="mod"
+            else
+              LOADER="neoforge"
+            fi
+
+            TAG_NAME="v${MOD_VER}+mc${MC_VER}-${LOADER}"
+            CHANNEL="release"
+          else
+            TAG_NAME="${GITHUB_REF_NAME#refs/tags/}"
+            case "$TAG_NAME" in
+              *alpha*) CHANNEL="alpha" ;;
+              *beta*) CHANNEL="beta" ;;
+              *) CHANNEL="release" ;;
+            esac
+          fi
+
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "type=${CHANNEL}" >> "$GITHUB_OUTPUT"
+
+      - name: Build NeoForge JAR
+        run: |
+          chmod +x gradlew
+          ./gradlew :neoforge-1.21.1:build -PincludeNeoForge=true
+
+      - name: Create GitHub Release with raw JAR
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Julihyro WidgetEngine ${{ steps.meta.outputs.tag }}"
+          prerelease: ${{ steps.meta.outputs.type != 'release' }}
+          files: |
+            neoforge-1.21.1/build/libs/*.jar
+            !neoforge-1.21.1/build/libs/*-sources.jar
+            !neoforge-1.21.1/build/libs/*-javadoc.jar
+          generate_release_notes: true
