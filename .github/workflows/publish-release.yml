@@ -74,10 +74,27 @@ jobs:
           echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "type=${CHANNEL}" >> "$GITHUB_OUTPUT"
 
-      - name: Build NeoForge JAR
+      - name: Build JAR (auto-detect project)
         run: |
           chmod +x gradlew
-          ./gradlew :neoforge-platform:build -PincludeNeoForge=true
+          ./gradlew projects --no-daemon || true
+
+          SUB_PATH=""
+          for f in settings.gradle.kts settings.gradle; do
+            if [ -f "$f" ]; then
+              SUB_PATH="$(grep -oE "['\"]:?[^'\"[:space:]]*neoforge[^'\"[:space:]]*['\"]" "$f" | tr -d "'\" " | head -n 1 || true)"
+              [ -n "$SUB_PATH" ] && break
+            fi
+          done
+
+          if [ -n "$SUB_PATH" ]; then
+            SUB_PATH="${SUB_PATH#:}"
+            echo "Building subproject :${SUB_PATH}:build"
+            ./gradlew ":${SUB_PATH}:build" -PincludeNeoForge=true
+          else
+            echo "No NeoForge subproject in settings, building root :build"
+            ./gradlew :build -PincludeNeoForge=true
+          fi
 
       - name: Collect and verify JAR artifacts
         shell: bash
@@ -85,24 +102,22 @@ jobs:
           rm -rf dist-jars
           mkdir -p dist-jars
 
-          LIB_DIR="neoforge-platform/build/libs"
-          if [ ! -d "$LIB_DIR" ]; then
-            echo "ERROR: Directory $LIB_DIR does not exist"
-            find . -maxdepth 3 -path "*/build/libs" | sort || true
-            exit 1
-          fi
+          mapfile -t LIB_DIRS < <(find . -path "*/build/libs" -not -path "./dist-jars/*" -not -path "*/.gradle/*" | sort)
+          printf '%s\n' "${LIB_DIRS[@]}"
 
-          find "$LIB_DIR" -maxdepth 1 -type f -name "*.jar" \
-            ! -name "*-sources.jar" \
-            ! -name "*-javadoc.jar" \
-            ! -name "*-dev.jar" \
-            ! -name "*-plain.jar" \
-            -exec cp -v {} dist-jars/ \;
+          for dir in "${LIB_DIRS[@]}"; do
+            find "$dir" -maxdepth 1 -type f -name "*.jar" \
+              ! -name "*-sources.jar" \
+              ! -name "*-javadoc.jar" \
+              ! -name "*-dev.jar" \
+              ! -name "*-plain.jar" \
+              -exec cp -v {} dist-jars/ \;
+          done
 
           ls -lh dist-jars/
           JAR_COUNT=$(find dist-jars -maxdepth 1 -type f -name "*.jar" | wc -l)
           if [ "$JAR_COUNT" -eq 0 ]; then
-            echo "ERROR: No distributable .jar found in $LIB_DIR"
+            echo "ERROR: No distributable .jar found in any build/libs"
             exit 1
           fi
 
