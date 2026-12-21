@@ -79,14 +79,28 @@ jobs:
           chmod +x gradlew
           ./gradlew :neoforge-1.21.1:build -PincludeNeoForge=true
 
+      - name: Collect and verify JAR artifacts
+        shell: bash
+        run: |
+          rm -rf dist-jars
+          mkdir -p dist-jars
+          find neoforge-1.21.1/build/libs -maxdepth 1 -type f -name "*.jar" \
+            ! -name "*-sources.jar" \
+            ! -name "*-javadoc.jar" \
+            ! -name "*-dev.jar" \
+            -exec cp -v {} dist-jars/ \;
+          ls -lh dist-jars/
+          test -n "$(ls -A dist-jars/*.jar 2>/dev/null)" || {
+            echo "ERROR: No distributable .jar found in neoforge-1.21.1/build/libs"
+            exit 1
+          }
+
       - name: Create GitHub Release with raw JAR
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "Julihyro WidgetEngine ${{ steps.meta.outputs.tag }}"
           prerelease: ${{ steps.meta.outputs.type != 'release' }}
-          files: |
-            neoforge-1.21.1/build/libs/*.jar
-            !neoforge-1.21.1/build/libs/*-sources.jar
-            !neoforge-1.21.1/build/libs/*-javadoc.jar
+          files: dist-jars/*.jar
+          fail_on_unmatched_files: true
           generate_release_notes: true
