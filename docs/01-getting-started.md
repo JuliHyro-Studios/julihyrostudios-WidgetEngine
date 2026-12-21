@@ -3,39 +3,50 @@
 ## Requirements
 - **JDK 21** (Eclipse Temurin / OpenJDK 21 LTS)
 - **Gradle 8.10.2** (pinned in `gradle/wrapper/gradle-wrapper.properties`)
-- **Minecraft 1.21.1 + NeoForge 21.1.77+** (for the `neoforge/1.21.1` adapter)
+- **Minecraft 1.21.1 + NeoForge 21.1.77+**
 
-## 1. Publish Locally
-```bash
-./gradlew publishToMavenLocal
-```
-This publishes both `widgetengine-shared` and `neoforge-1.21.1` to `~/.m2/repository/org/julihyro/studios/widgetengine/`.
+## 1. Add Modrinth Maven to Your Mod
+**Julihyro WidgetEngine** is published publicly on [Modrinth](https://modrinth.com/project/julihyro-widgetengine). No authentication token is needed to depend on it.
 
-## 2. Add to Your Mod
-In your mod's root `build.gradle.kts`:
+In your root `build.gradle.kts`:
 ```kotlin
 repositories {
-    mavenLocal()
     mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = uri("https://api.modrinth.com/maven")
+            }
+        }
+        filter {
+            includeGroup("maven.modrinth")
+        }
+    }
 }
 ```
+
 In your NeoForge module's `build.gradle.kts`:
 ```kotlin
 dependencies {
-    implementation("org.julihyro.studios.widgetengine:neoforge-1.21.1:0.1.0")
+    implementation("maven.modrinth:julihyro-widgetengine:0.1.0+mc1.21.1-neoforge")
 }
 ```
-Declare the dependency in your `META-INF/neoforge.mods.toml`:
+
+## 2. Declare the Mod Dependency
+Add this to your `META-INF/neoforge.mods.toml`:
 ```toml
 [[dependencies.your_mod_id]]
-modId="julihyro_widgetengine"
-type="required"
-versionRange="[0.1.0,)"
-ordering="AFTER"
-side="CLIENT"
+modId = "julihyro_widgetengine"
+type = "required"
+versionRange = "[0.1.0,)"
+ordering = "AFTER"
+side = "CLIENT"
 ```
 
 ## 3. Build Your First Screen
+Extend `WidgetEngineScreen` and build your layout tree in `buildUi(WidgetHost host)`:
+
 ```java
 package com.example.mymod.client;
 
@@ -70,4 +81,15 @@ public final class HelloScreen extends WidgetEngineScreen {
     }
 }
 ```
-Open it in game with `Minecraft.getInstance().setScreen(new HelloScreen());`.
+
+Open it on the client with:
+```java
+Minecraft.getInstance().setScreen(new HelloScreen());
+```
+
+## Local Development Override
+If you are actively hacking on WidgetEngine itself before publishing a release tag, you can temporarily run:
+```bash
+./gradlew :neoforge-1.21.1:publishToMavenLocal -PincludeNeoForge=true
+```
+and switch your consumer repository to `mavenLocal()` **only for local testing**. Production builds should always point to Modrinth Maven.

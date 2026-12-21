@@ -1,33 +1,39 @@
 # 06 · Publishing & Multi-Version Porting
 
-## Publishing to Modrinth Maven (Public, Zero-Token for Consumers)
-Every version uploaded to Modrinth is automatically served on **Modrinth Maven** (`https://api.modrinth.com/maven`). Consumers do **not** need any token or credentials.
+Official pages:
+- **Modrinth:** https://modrinth.com/project/julihyro-widgetengine
+- **GitHub:** https://github.com/JuliHyro-Studios/julihyrostudios-WidgetEngine
+- **License:** Apache 2.0
 
-### 1. One-time Modrinth Setup
-1. Create a new project on Modrinth with type **Mod / Library** (e.g. slug `julihyro-widgetengine`).
-2. Update `modrinth_project_id` in `gradle.properties` to your exact slug or 8-character Modrinth Project ID.
-3. Generate a Modrinth Personal Access Token (Account Settings → Personal Access Tokens) with scopes:
-   - `CREATE_VERSION` (required for `modrinth` task)
-   - `PROJECT_WRITE` (required for `modrinthSyncBody` task)
-4. Store that token in GitHub repo Secrets as `MODRINTH_TOKEN`.
+## Automated Publishing to Modrinth Maven
+Every build uploaded to Modrinth is automatically served on **Modrinth Maven** (`https://api.modrinth.com/maven`). Consumers never need a token or account.
 
-### 2. Publish a New Release
-**Option A — Automatic via GitHub Actions (recommended):**
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-The workflow in `.github/workflows/publish-modrinth.yml` builds `:neoforge-1.21.1`, uploads both the runtime `.jar` and `-sources.jar` to Modrinth, and syncs `README.md` to the Modrinth project description.
+### 1. One-Time Setup
+1. Confirm `modrinth_project_id=julihyro-widgetengine` in `gradle.properties` matches your Modrinth slug or 8-char project ID.
+2. Create a Modrinth Personal Access Token (Settings → Personal access tokens) with:
+   - `CREATE_VERSION` — uploads new releases
+   - `PROJECT_WRITE` — syncs `README.md` to the Modrinth description
+3. Add it to GitHub Repository Secrets (**Settings → Secrets and variables → Actions**) as `MODRINTH_TOKEN`.
 
-**Option B — Manual from your terminal:**
+### 2. Release a New Version
+1. Bump `widget_engine_version` in `gradle.properties` (e.g. `0.2.0`).
+2. Commit and push a matching Git tag:
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+3. GitHub Actions (`.github/workflows/publish-modrinth.yml`) automatically runs:
+   - Builds `:neoforge-1.21.1` (runtime `.jar` + `-sources.jar`)
+   - Uploads to Modrinth with version format `<version>+mc<mcVersion>-neoforge`
+   - Syncs `README.md` to the Modrinth project page
+
+### 3. Manual Publish (Optional)
 ```bash
 export MODRINTH_TOKEN=mrp_your_token_here
-./gradlew :neoforge-1.21.1:modrinth -PincludeNeoForge=true
+./gradlew :neoforge-1.21.1:modrinth :neoforge-1.21.1:modrinthSyncBody -PincludeNeoForge=true
 ```
-(Optionally append `:neoforge-1.21.1:modrinthSyncBody` to sync `README.md`.)
 
-### 3. Consuming from Another Mod (No Tokens Needed)
-In the consumer mod's `build.gradle.kts`:
+### 4. Consuming from Any Mod
 ```kotlin
 repositories {
     exclusiveContent {
@@ -47,17 +53,10 @@ dependencies {
     implementation("maven.modrinth:julihyro-widgetengine:0.1.0+mc1.21.1-neoforge")
 }
 ```
-Notice the version matches `versionNumber` (`0.1.0+mc1.21.1-neoforge`). You can also pin by Modrinth's 8-char version ID if preferred.
-
-### Local Testing Fallback
-If you need to test unreleased local changes before tagging a Modrinth release, run:
-```bash
-./gradlew :neoforge-1.21.1:publishToMavenLocal -PincludeNeoForge=true
-```
-Never ship a consumer mod pointing solely to `mavenLocal()`.
 
 ## Porting to a New Loader or Minecraft Version
-1. Create a new folder such as `fabric/1.21.1/` or `neoforge/1.21.4/`.
+1. Create a new adapter folder such as `fabric/1.21.1/` or `neoforge/1.21.4/`.
 2. Depend on `api(project(":shared-engine"))` — **zero changes** required in `shared-engine`.
-3. Implement `DrawContextPort` (10 small methods) and a thin `Screen` bridge delegating input & render to `WidgetHost`.
-4. Add a conditional `include(...)` block inside `settings.gradle.kts` so the root Gradle file stays 100% plugin-free.
+3. Implement `DrawContextPort` and a thin `Screen` subclass delegating render & input to `WidgetHost`.
+4. Add a conditional `include(...)` block in `settings.gradle.kts` so the root Gradle file remains 100% plugin-free.
+5. Add a matching Modrinth publish job in `.github/workflows/publish-modrinth.yml` with the new loader tag.

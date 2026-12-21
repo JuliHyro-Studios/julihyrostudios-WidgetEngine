@@ -1,13 +1,15 @@
 modLoader="javafml"
 loaderVersion="[4,)"
-license="MIT"
+license="Apache-2.0"
+issueTrackerURL="https://github.com/JuliHyro-Studios/julihyrostudios-WidgetEngine/issues"
 
 [[mods]]
 modId="julihyro_widgetengine"
 version="0.1.0"
 displayName="Julihyro WidgetEngine"
+displayURL="https://modrinth.com/project/julihyro-widgetengine"
 authors="Julihyro Studios"
-description='''Code-driven procedural Widget Engine for Julihyro Studios mods (zero PNG UI chrome).'''
+description='''Standalone code-driven procedural Widget Engine for Minecraft mods (zero PNG UI chrome).'''
 
 [[dependencies.julihyro_widgetengine]]
 modId="neoforge"
