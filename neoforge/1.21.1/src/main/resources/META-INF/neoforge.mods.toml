@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="julihyro_widgetengine"
+version="0.1.0"
+displayName="Julihyro WidgetEngine"
+authors="Julihyro Studios"
+description='''Code-driven procedural Widget Engine for Julihyro Studios mods (zero PNG UI chrome).'''
+
+[[dependencies.julihyro_widgetengine]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.julihyro_widgetengine]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"

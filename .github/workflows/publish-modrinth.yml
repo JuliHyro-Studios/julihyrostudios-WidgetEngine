@@ -1,0 +1,41 @@
+name: Publish WidgetEngine to Modrinth
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: "Modrinth release channel (release, beta, alpha)"
+        required: false
+        default: "release"
+
+permissions:
+  contents: read
+
+jobs:
+  publish-modrinth:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and publish to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          RELEASE_CHANGELOG: "Release ${{ github.ref_name }}"
+        run: |
+          chmod +x gradlew
+          ./gradlew :neoforge-1.21.1:build :neoforge-1.21.1:modrinth :neoforge-1.21.1:modrinthSyncBody \
+            -PincludeNeoForge=true \
+            -Prelease_type=${{ github.event.inputs.release_type || 'release' }}
