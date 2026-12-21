@@ -77,37 +77,34 @@ jobs:
       - name: Build NeoForge JAR
         run: |
           chmod +x gradlew
-          ./gradlew :neoforge-1.21.1:build -PincludeNeoForge=true
+          ./gradlew :neoforge-platform:build -PincludeNeoForge=true
 
       - name: Collect and verify JAR artifacts
         shell: bash
         run: |
-            rm -rf dist-jars
-            mkdir -p dist-jars
-            
-            echo "=== Scanning build/libs directories ==="
-            mapfile -t LIB_DIRS < <(find . -path "*/build/libs" -not -path "./dist-jars/*" -not -path "*/.gradle/*" | sort)
-            printf '%s\n' "${LIB_DIRS[@]}"
-            
-            for dir in "${LIB_DIRS[@]}"; do
-              find "$dir" -maxdepth 1 -type f -name "*.jar" \
-                ! -name "*-sources.jar" \
-                ! -name "*-javadoc.jar" \
-                ! -name "*-dev.jar" \
-                ! -name "*-plain.jar" \
-                -exec cp -v {} dist-jars/ \;
-            done
-            
-            echo "=== Collected dist-jars ==="
-            ls -la dist-jars/ || true
-            
-            JAR_COUNT=$(find dist-jars -maxdepth 1 -type f -name "*.jar" | wc -l)
-            echo "JAR_COUNT=${JAR_COUNT}"
-            if [ "$JAR_COUNT" -eq 0 ]; then
-              echo "ERROR: No distributable .jar found in any */build/libs"
-              find . -maxdepth 3 -name "*build*" -type d | sort
-              exit 1
-            fi
+          rm -rf dist-jars
+          mkdir -p dist-jars
+
+          LIB_DIR="neoforge-platform/build/libs"
+          if [ ! -d "$LIB_DIR" ]; then
+            echo "ERROR: Directory $LIB_DIR does not exist"
+            find . -maxdepth 3 -path "*/build/libs" | sort || true
+            exit 1
+          fi
+
+          find "$LIB_DIR" -maxdepth 1 -type f -name "*.jar" \
+            ! -name "*-sources.jar" \
+            ! -name "*-javadoc.jar" \
+            ! -name "*-dev.jar" \
+            ! -name "*-plain.jar" \
+            -exec cp -v {} dist-jars/ \;
+
+          ls -lh dist-jars/
+          JAR_COUNT=$(find dist-jars -maxdepth 1 -type f -name "*.jar" | wc -l)
+          if [ "$JAR_COUNT" -eq 0 ]; then
+            echo "ERROR: No distributable .jar found in $LIB_DIR"
+            exit 1
+          fi
 
       - name: Create GitHub Release with raw JAR
         uses: softprops/action-gh-release@v2
